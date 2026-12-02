@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>allRGB Symbol Designer</title>
+    <style>
+        /* Theme variables (set via [data-theme]) */
+        :root{
+            --bg:#0b0c10;
+            --panel:#141623;
+            --ink:#e8e8ef;
+            --muted:#a8acc0;
+            --line:#2b2f45;
+            --field:#0f1120;
+
+            --gridStroke: rgba(255,255,255,.22);
+            --hoverStroke: rgba(255,255,255,.95);
+            --hoverShadow: rgba(255,255,255,.55);
+            --topbarBg: rgba(20,22,35,.72);
+        }
+        html[data-theme="light"]{
+            --bg:#f3f5fb;
+            --panel:#ffffff;
+            --ink:#141625;
+            --muted:#4b516a;
+            --line:#d9deef;
+            --field:#f6f7fc;
+
+            --gridStroke: rgba(0,0,0,.18);
+            --hoverStroke: rgba(0,0,0,.85);
+            --hoverShadow: rgba(0,0,0,.20);
+            --topbarBg: rgba(255,255,255,.78);
+        }
+
+        html, body { height:100%; margin:0; }
+        body{
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;
+            background:var(--bg); color:var(--ink);
+        }
+        .wrap { display:grid; grid-template-columns: 380px minmax(0, 1fr); height:100%; }
+        .panel { background:var(--panel); border-right:1px solid var(--line); padding:14px; overflow:auto; }
+        h1 { font-size:16px; margin:0 0 10px; letter-spacing:.2px; }
+
+        .row { display:flex; gap:10px; align-items:center; margin:10px 0; }
+        .row > label { flex: 0 0 130px; color:var(--muted); font-size:12px; }
+
+        input[type="number"], input[type="text"], select, textarea {
+            width:100%; box-sizing:border-box; background:var(--field); color:var(--ink);
+            border:1px solid var(--line); border-radius:10px; padding:8px 10px;
+            
+        }
+        textarea { min-height:140px; resize:vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size:12px; }
+
+        .btns { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+        button {
+            background: color-mix(in oklab, var(--panel) 70%, var(--field));
+            color:var(--ink);
+            border:1px solid var(--line);
+            padding:8px 10px;
+            border-radius:12px;
+            cursor:pointer;
+            font-weight:600;
+            font-size:12px;
+        }
+        button:hover { filter: brightness(1.08); }
+        button:active { transform: translateY(1px); }
+
+        .pill { font-size:12px; color:var(--muted); margin-top:8px; line-height:1.4; }
+
+        .stage { display:grid; grid-template-rows:auto minmax(0, 1fr); gap:12px; padding:12px; min-height:0; overflow:hidden; }
+        .topbar {
+            
+            display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+            background: var(--topbarBg);
+            border:1px solid var(--line);
+            border-radius:16px; padding:8px 10px;
+            backdrop-filter: blur(8px);
+            z-index:10;
+        }
+        .kpi { color:var(--muted); font-size:12px; }
+        .kpi b { color:var(--ink); }
+        .hint { color:var(--muted); font-size:12px; }
+
+        svg { width:100%; height:100%; display:block; touch-action:none; user-select:none; }
+
+        .tri { cursor:crosshair; pointer-events:all; }
+        .tri:hover, .gridlines .tri:hover {
+            opacity: 1;
+            filter: drop-shadow(0 0 6px var(--hoverShadow));
+            stroke: var(--hoverStroke);
+            stroke-width: 2.2;
+            vector-effect: non-scaling-stroke;
+        }
+
+        .gridlines .tri { stroke: var(--gridStroke); stroke-width: 1; vector-effect: non-scaling-stroke; }
+        [hidden] { display:none !important; }
+        :focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+        button:disabled { opacity:.45; cursor:not-allowed; }
+        .swatches { display:grid; grid-template-columns:repeat(9, minmax(0, 1fr)); gap:5px; }
+        .swatch { min-width:0; padding:3px; border-radius:6px; aspect-ratio:1; }
+        .swatch[aria-pressed="true"] { outline:2px solid var(--ink); outline-offset:1px; }
+        .swatch span { display:block; width:100%; height:100%; border-radius:3px; box-shadow:inset 0 0 0 1px rgba(128,128,128,.5); }
+        .swatch .transparent { background:conic-gradient(#aaa 25%, #eee 0 50%, #aaa 0 75%, #eee 0) 0 0 / 10px 10px; }
+        .color-label, .status { font-size:12px; color:var(--muted); margin:8px 0; min-height:1.4em; }
+        .tri.keyboard-target, .gridlines .tri.keyboard-target { stroke:var(--hoverStroke); stroke-width:2.2; vector-effect:non-scaling-stroke; }
+        @media (max-width:700px) {
+            .wrap { height:auto; min-height:100%; grid-template-columns:1fr; }
+            .panel { border-right:0; border-bottom:1px solid var(--line); overflow:visible; }
+            .stage { min-height:360px; height:65vh; box-sizing:border-box; }
+        }
+
+        .divider { height:1px; background:var(--line); margin:12px 0; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="panel">
+        <h1>allRGB Symbol Designer</h1>
+
+        <div class="row">
+            <label for="glyph">Glyph / character</label>
+            <input id="glyph" type="text" maxlength="24" placeholder="e.g. A, g, ß, ij, ampersand…" />
+        </div>
+
+        <div class="row">
+            <label for="theme">Appearance</label>
+            <select id="theme">
+                <option value="auto" selected>Auto (system)</option>
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+            </select>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="row">
+            <label for="cols">Columns</label>
+            <input id="cols" type="number" min="2" max="400" value="24" />
+        </div>
+        <div class="row">
+            <label for="rows">Rows</label>
+            <input id="rows" type="number" min="2" max="400" value="16" />
+        </div>
+        <div class="row">
+            <label for="side">Triangle side</label>
+            <input id="side" type="number" min="4" max="80" value="22" />
+        </div>
+
+        <div class="row">
+            <label for="palette">Palette</label>
+            <select id="palette">
+                <option value="allrgb" selected>allRGB (8 colors + transparent)</option>
+                <option value="binary">Binary (off/white)</option>
+                <option value="rgb">RGB cycle (off/black/R/G/B)</option>
+                <option value="rgbcymk">RGBCYMK cycle (off/R/G/B/C/Y/M/K)</option>
+                <option value="custom">Custom (comma list)</option>
+            </select>
+        </div>
+
+        <div class="row" id="customRow" hidden>
+            <label for="customColors">Custom colors</label>
+            <input id="customColors" value="#ffffff,#000000,#ff0000,#00ff00,#0000ff" />
+        </div>
+
+        <div class="row">
+            <label for="tool">Tool</label>
+            <select id="tool">
+                <option value="paint" selected>Paint (set)</option>
+                <option value="toggle">Toggle / Cycle</option>
+                <option value="erase">Erase (off)</option>
+            </select>
+        </div>
+
+        <div id="swatches" class="swatches" role="group" aria-label="Paint color"></div>
+        <p id="colorLabel" class="color-label"></p>
+
+        <div class="btns">
+            <button id="rebuild">Rebuild grid</button>
+            <button id="clear">Clear</button>
+            <button id="invert">Invert (binary)</button>
+            <button id="toggleGrid">Toggle gridlines</button>
+        </div>
+
+        <div class="btns">
+            <button id="copySvg">Copy SVG (active only)</button>
+            <button id="downloadSvg">Download SVG</button>
+            <button id="copyJson">Copy JSON</button>
+            <button id="downloadJson">Download JSON</button>
+            <button id="loadJson">Load JSON</button>
+            <button id="resetJson">Discard JSON edits</button>
+        </div>
+
+        <div class="row" style="align-items:flex-start;">
+            <label for="io">Live JSON</label>
+            <textarea id="io" placeholder="Live JSON will appear here. Paste JSON here, then click Load JSON."></textarea>
+        </div>
+
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <div class="pill">
+            <div><b>Editing:</b> Select a color, then click or drag to paint. Shift-click or Shift-drag cycles colors.</div>
+            <div><b>Shortcuts:</b> G grid · C clear · I invert (binary) · E copy SVG. Focus the grid, then use arrow keys and Space to paint.</div>
+        </div>
+    </div>
+
+    <div class="stage">
+        <div class="topbar">
+            <div class="kpi">Glyph: <b id="kGlyph">–</b></div>
+            <div class="kpi">Triangles: <b id="kTri">–</b></div>
+            <div class="kpi">Active: <b id="kOn">–</b></div>
+            <div class="hint">JSON updates automatically unless you are editing it.</div>
+        </div>
+        <svg id="svg" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="Triangle grid editor. Use arrow keys to select a triangle and Space to edit it."></svg>
+    </div>
+</div>
+
+<script>
+    (() => {
+        "use strict";
+
+        const $ = id => document.getElementById(id);
+        const svg = $("svg");
+        const io = $("io");
+        const paletteEl = $("palette");
+        const customEl = $("customColors");
+        const toolEl = $("tool");
+        const themeEl = $("theme");
+        const NS = "http://www.w3.org/2000/svg";
+        const DEFAULTS = { cols: 24, rows: 16, side: 22 };
+        const LIMITS = { cols: [2, 400], rows: [2, 400], side: [4, 80] };
+        // Index zero is always transparent. The older palettes retain their original order.
+        const PALETTES = {
+            allrgb: ["transparent", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff", "#000000", "#ffffff"],
+            binary: ["transparent", "#ffffff"],
+            rgb: ["transparent", "#000000", "#ff0000", "#00ff00", "#0000ff"],
+            rgbcymk: ["transparent", "#ff0000", "#00ff00", "#0000ff", "#00ffff", "#ffff00", "#ff00ff", "#000000"]
+        };
+        const NAMES = {
+            transparent: "Transparent", "#ff0000": "Red", "#00ff00": "Lime", "#0000ff": "Blue",
+            "#ffff00": "Yellow", "#ff00ff": "Magenta", "#00ffff": "Cyan", "#000000": "Black", "#ffffff": "White"
+        };
+        const colorContext = document.createElement("canvas").getContext("2d");
+        let { cols, rows, side } = DEFAULTS;
+        let h = side * Math.sqrt(3) / 2;
+        let showGrid = true;
+        let paletteMode = "allrgb";
+        let customColors = customEl.value;
+        let palette = PALETTES.allrgb;
+        let paintIndex = palette.indexOf("#ffffff");
+        let state = new Uint8Array(cols * rows);
+        let polygons = [];
+        let activeCount = 0;
+        let keyboardIndex = 0;
+        let stroke = null;
+        let jsonDirty = false;
+        let jsonFrame = null;
+        let lastTimestamp = 0;
+
+        const status = message => { $("status").textContent = message; };
+        const glyph = () => $("glyph").value.trim();
+        const width = () => (cols + 1) * side / 2;
+        const height = () => rows * h;
+        const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+        const isMode = mode => mode === "custom" || Object.hasOwn(PALETTES, mode);
+
+        function stored(key, fallback) {
+            try { return localStorage.getItem(key) ?? fallback; }
+            catch { return fallback; }
+        }
+        function store(key, value) {
+            try { localStorage.setItem(key, value); } catch { /* Storage is optional. */ }
+        }
+        const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+        function applyTheme() {
+            document.documentElement.dataset.theme = themeEl.value === "auto"
+                ? (systemTheme.matches ? "dark" : "light") : themeEl.value;
+        }
+        const savedTheme = stored("triGridTheme", "auto");
+        themeEl.value = ["auto", "dark", "light"].includes(savedTheme) ? savedTheme : "auto";
+        themeEl.addEventListener("change", () => { store("triGridTheme", themeEl.value); applyTheme(); });
+        systemTheme.addEventListener("change", applyTheme);
+        applyTheme();
+        $("glyph").value = stored("triGridGlyph", "");
+
+        // Normalize concrete CSS colors; reject contextual colors and paint-server URLs.
+        function normalizeColor(value) {
+            if (typeof value !== "string") throw new Error("Invalid palette color.");
+            const color = value.trim();
+            if (!CSS.supports("color", color) || /\b(?:currentcolor|inherit|initial|unset|revert(?:-layer)?|var|env|light-dark)\b/i.test(color)) {
+                throw new Error(`Invalid or contextual color: ${color}`);
+            }
+            colorContext.fillStyle = "#010203";
+            colorContext.fillStyle = color;
+            const first = colorContext.fillStyle;
+            colorContext.fillStyle = "#040506";
+            colorContext.fillStyle = color;
+            if (first !== colorContext.fillStyle) throw new Error(`Unsupported color: ${color}`);
+            return first === "rgba(0, 0, 0, 0)" ? "transparent" : first;
+        }
+        function getPalette(mode, custom) {
+            if (!isMode(mode)) throw new Error("Unknown palette mode.");
+            if (mode !== "custom") return PALETTES[mode];
+            // Split only top-level commas, not commas within rgb()/hsl() colors.
+            const parts = [];
+            let depth = 0, start = 0;
+            for (let i = 0; i < custom.length; i++) {
+                if (custom[i] === "(") depth++;
+                else if (custom[i] === ")") depth--;
+                else if (custom[i] === "," && depth === 0) {
+                    parts.push(custom.slice(start, i)); start = i + 1;
+                }
+            }
+            parts.push(custom.slice(start));
+            const colors = parts.map(c => c.trim()).filter(Boolean);
+            if (!colors.length || colors.length > 255) throw new Error("Enter between 1 and 255 custom colors.");
+            return ["transparent", ...colors.map(normalizeColor)];
+        }
+        function nameOf(color) { return NAMES[color] || color; }
+
+        function renderSwatches() {
+            const container = $("swatches");
+            const fragment = document.createDocumentFragment();
+            // Display transparent last, while retaining index zero in JSON.
+            const order = [...palette.keys()].slice(1).concat(0);
+            for (const i of order) {
+                const button = document.createElement("button");
+                const sample = document.createElement("span");
+                button.type = "button";
+                button.className = "swatch";
+                button.dataset.index = i;
+                button.title = `${nameOf(palette[i])}${NAMES[palette[i]] && i ? ` (${palette[i]})` : ""}`;
+                button.setAttribute("aria-label", button.title);
+                sample.className = palette[i] === "transparent" ? "transparent" : "";
+                if (palette[i] !== "transparent") sample.style.backgroundColor = palette[i];
+                sample.setAttribute("aria-hidden", "true");
+                button.append(sample);
+                fragment.append(button);
+            }
+            container.replaceChildren(fragment);
+            updateTools();
+        }
+        function updateTools() {
+            const selected = toolEl.value === "erase" ? 0 : toolEl.value === "paint" ? paintIndex : -1;
+            for (const button of $("swatches").children) {
+                button.setAttribute("aria-pressed", String(Number(button.dataset.index) === selected));
+            }
+            $("colorLabel").textContent = selected < 0 ? "Cycle through the palette" : nameOf(palette[selected]);
+            $("invert").disabled = paletteMode !== "binary";
+            $("customRow").hidden = paletteMode !== "custom";
+        }
+        $("swatches").addEventListener("click", event => {
+            const button = event.target.closest("button[data-index]");
+            if (!button) return;
+            paintIndex = Number(button.dataset.index);
+            toolEl.value = "paint";
+            updateTools();
+        });
+        toolEl.addEventListener("change", updateTools);
+
+        function pointsFor(i) {
+            const r = Math.floor(i / cols), c = i % cols;
+            const x = c * side / 2, y = r * h;
+            const points = (r + c) % 2 === 0
+                ? [[x, y + h], [x + side / 2, y], [x + side, y + h]]
+                : [[x, y], [x + side, y], [x + side / 2, y + h]];
+            return points.map(p => p.map(n => n.toFixed(4)).join(",")).join(" ");
+        }
+        function refreshKpis() {
+            $("kGlyph").textContent = glyph() || "–";
+            $("kTri").textContent = state.length;
+            $("kOn").textContent = activeCount;
+        }
+        function isActive(v) { return v !== 0 && palette[v] !== "transparent"; }
+        function recount() {
+            activeCount = 0;
+            for (const v of state) if (isActive(v)) activeCount++;
+        }
+        function renderGrid() {
+            finishStroke();
+            h = side * Math.sqrt(3) / 2;
+            svg.setAttribute("viewBox", `0 0 ${width()} ${height()}`);
+            const group = document.createElementNS(NS, "g");
+            group.classList.toggle("gridlines", showGrid);
+            const fragment = document.createDocumentFragment();
+            polygons = Array.from(state, (value, i) => {
+                const poly = document.createElementNS(NS, "polygon");
+                poly.classList.add("tri");
+                poly.setAttribute("points", pointsFor(i));
+                poly.setAttribute("fill", palette[value]);
+                fragment.append(poly);
+                return poly;
+            });
+            group.append(fragment);
+            svg.replaceChildren(group);
+            keyboardIndex = clamp(keyboardIndex, 0, state.length - 1);
+            if (document.activeElement === svg) highlightKeyboard();
+            recount();
+            refreshKpis();
+            queueJson();
+        }
+        function readDimension(key) {
+            const value = $(key).valueAsNumber;
+            return clamp(Number.isFinite(value) ? Math.trunc(value) : DEFAULTS[key], ...LIMITS[key]);
+        }
+        function syncDimensions() {
+            for (const [key, value] of Object.entries({ cols, rows, side })) $(key).value = value;
+        }
+        function rebuild() {
+            const nextCols = readDimension("cols"), nextRows = readDimension("rows"), nextSide = readDimension("side");
+            if (nextCols === cols && nextRows === rows && nextSide === side) { syncDimensions(); return; }
+            const next = new Uint8Array(nextCols * nextRows);
+            const copyCols = Math.min(cols, nextCols);
+            for (let r = 0; r < Math.min(rows, nextRows); r++) {
+                next.set(state.subarray(r * cols, r * cols + copyCols), r * nextCols);
+            }
+            state = next;
+            cols = nextCols; rows = nextRows; side = nextSide;
+            syncDimensions();
+            renderGrid();
+        }
+        function repaint() {
+            for (let i = 0; i < state.length; i++) polygons[i].setAttribute("fill", palette[state[i]]);
+            recount(); refreshKpis(); queueJson();
+        }
+        function changePalette() {
+            const nextMode = paletteEl.value;
+            const nextCustom = customEl.value;
+            try {
+                const next = getPalette(nextMode, nextCustom);
+                const mapping = palette.map(color => next.indexOf(color));
+                if (state.some(v => isActive(v) && mapping[v] < 0) &&
+                    !confirm("The new palette does not contain some colors in this design. Make those triangles transparent?")) {
+                    paletteEl.value = paletteMode; customEl.value = customColors; return;
+                }
+                const previousPaint = palette[paintIndex];
+                state = state.map(v => Math.max(0, mapping[v]));
+                palette = next; paletteMode = nextMode; customColors = nextCustom;
+                paintIndex = next.indexOf(previousPaint);
+                if (paintIndex < 0) paintIndex = next.indexOf("#ffffff");
+                if (paintIndex < 0) paintIndex = 1;
+                renderSwatches(); repaint(); status("");
+            } catch (error) {
+                paletteEl.value = paletteMode; customEl.value = customColors;
+                status(error.message);
+            }
+        }
+        paletteEl.addEventListener("change", changePalette);
+        customEl.addEventListener("change", changePalette);
+
+        function setTriangle(i, value) {
+            const old = state[i];
+            if (old === value) return;
+            activeCount += Number(isActive(value)) - Number(isActive(old));
+            state[i] = value;
+            polygons[i].setAttribute("fill", palette[value]);
+            $("kOn").textContent = activeCount;
+            queueJson();
+        }
+        function settings(shift) {
+            return { mode: shift ? "toggle" : toolEl.value, value: paintIndex };
+        }
+        function edit(i, draw) {
+            setTriangle(i, draw.mode === "toggle" ? (state[i] + 1) % palette.length : draw.mode === "erase" ? 0 : draw.value);
+        }
+        // Convert pointer coordinates into triangle indices. Works during pointer capture,
+        // with transparent triangles, and when SVG is scaled or letterboxed.
+        function localPoint(event) {
+            const matrix = svg.getScreenCTM();
+            return matrix ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) : null;
+        }
+        function hit(x, y) {
+            const r = Math.floor(y / h), half = side / 2;
+            if (r < 0 || r >= rows || x < 0 || x > width()) return -1;
+            const f = (y - r * h) / h;
+            const c0 = Math.floor(x / half);
+            for (const c of [c0, c0 - 1]) {
+                if (c < 0 || c >= cols) continue;
+                const offset = (r + c) % 2 === 0 ? half * (1 - f) : half * f;
+                const left = c * half + offset, right = c * half + side - offset;
+                if (x >= left - 1e-8 && x <= right + 1e-8) return r * cols + c;
+            }
+            return -1;
+        }
+        function paintPoint(point) {
+            const i = hit(point.x, point.y);
+            if (i < 0 || stroke.visited.has(i)) return;
+            stroke.visited.add(i);
+            edit(i, stroke.draw);
+        }
+        function paintSegment(point) {
+            const previous = stroke.last;
+            const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+            const steps = Math.max(1, Math.ceil(distance / (side / 12)));
+            for (let step = 1; step <= steps; step++) {
+                const t = step / steps;
+                paintPoint({ x: previous.x + (point.x - previous.x) * t, y: previous.y + (point.y - previous.y) * t });
+            }
+            stroke.last = point;
+        }
+        svg.addEventListener("pointerdown", event => {
+            if (stroke || event.button !== 0 || !event.isPrimary) return;
+            const point = localPoint(event);
+            if (!point || hit(point.x, point.y) < 0) return;
+            event.preventDefault();
+            stroke = { id: event.pointerId, draw: settings(event.shiftKey), visited: new Set(), last: point };
+            svg.setPointerCapture(event.pointerId);
+            paintPoint(point);
+        });
+        svg.addEventListener("pointermove", event => {
+            if (!stroke || stroke.id !== event.pointerId) return;
+            const events = event.getCoalescedEvents?.() || [];
+            for (const sample of events.length ? events : [event]) {
+                const point = localPoint(sample);
+                if (point) paintSegment(point);
+            }
+        });
+        function finishStroke(event) {
+            if (!stroke || (event && stroke.id !== event.pointerId)) return;
+            const id = stroke.id;
+            if (event?.type === "pointerup") {
+                const point = localPoint(event);
+                if (point) paintSegment(point);
+            }
+            stroke = null;
+            if (svg.hasPointerCapture(id)) svg.releasePointerCapture(id);
+        }
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) svg.addEventListener(type, finishStroke);
+        window.addEventListener("blur", () => finishStroke());
+
+        function highlightKeyboard(previous) {
+            if (previous !== undefined) polygons[previous]?.classList.remove("keyboard-target");
+            polygons[keyboardIndex]?.classList.add("keyboard-target");
+        }
+        svg.addEventListener("focus", () => highlightKeyboard());
+        svg.addEventListener("blur", () => polygons[keyboardIndex]?.classList.remove("keyboard-target"));
+        svg.addEventListener("keydown", event => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            const old = keyboardIndex;
+            const r = Math.floor(old / cols), c = old % cols;
+            switch (event.key) {
+                case "ArrowLeft": keyboardIndex = r * cols + Math.max(0, c - 1); break;
+                case "ArrowRight": keyboardIndex = r * cols + Math.min(cols - 1, c + 1); break;
+                case "ArrowUp": keyboardIndex = Math.max(0, r - 1) * cols + c; break;
+                case "ArrowDown": keyboardIndex = Math.min(rows - 1, r + 1) * cols + c; break;
+                case " ": case "Enter": if (!event.repeat) edit(old, settings(event.shiftKey)); break;
+                default: return;
+            }
+            event.preventDefault();
+            highlightKeyboard(old);
+        });
+
+        function clear() { state.fill(0); repaint(); }
+        function invert() {
+            if (paletteMode !== "binary") return;
+            state = state.map(v => v === 0 ? 1 : 0); repaint();
+        }
+        function toggleGrid() {
+            showGrid = !showGrid;
+            svg.firstElementChild.classList.toggle("gridlines", showGrid);
+            $("toggleGrid").setAttribute("aria-pressed", String(showGrid));
+            queueJson();
+        }
+
+        function exportJson() {
+            return JSON.stringify({
+                version: 3, glyph: glyph(), cols, rows, side, paletteMode, customColors, showGrid,
+                state: Array.from(state), palette: [...palette]
+            }, null, 2);
+        }
+        function syncJson() {
+            if (!jsonDirty && document.activeElement !== io) io.value = exportJson();
+            $("resetJson").disabled = !jsonDirty;
+        }
+        function queueJson() {
+            if (jsonFrame !== null) return;
+            jsonFrame = requestAnimationFrame(() => { jsonFrame = null; syncJson(); });
+        }
+        io.addEventListener("input", () => { jsonDirty = true; $("resetJson").disabled = false; });
+        io.addEventListener("blur", queueJson);
+        function resetJson() {
+            jsonDirty = false;
+            io.value = exportJson();
+            $("resetJson").disabled = true;
+        }
+        function loadJson() {
+            try {
+                const obj = JSON.parse(io.value);
+                if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw new Error("Invalid JSON object.");
+                for (const key of Object.keys(LIMITS)) {
+                    const [min, max] = LIMITS[key];
+                    if (!Number.isInteger(obj[key]) || obj[key] < min || obj[key] > max) throw new Error(`Invalid ${key}: expected an integer from ${min} to ${max}.`);
+                }
+                const mode = obj.paletteMode ?? "binary";
+                const custom = typeof obj.customColors === "string" ? obj.customColors : customColors;
+                const nextPalette = getPalette(mode, custom);
+                if (!Array.isArray(obj.state) || obj.state.length !== obj.cols * obj.rows ||
+                    obj.state.some(v => !Number.isInteger(v) || v < 0 || v >= nextPalette.length)) {
+                    throw new Error("Invalid state: triangle count or palette indices do not match the grid.");
+                }
+                // Validate everything before changing the current design.
+                finishStroke();
+                ({ cols, rows, side } = obj);
+                paletteMode = mode; palette = nextPalette; customColors = custom;
+                state = Uint8Array.from(obj.state);
+                showGrid = obj.showGrid !== false;
+                $("glyph").value = typeof obj.glyph === "string" ? obj.glyph : "";
+                paletteEl.value = mode; customEl.value = custom;
+                paintIndex = palette.indexOf("#ffffff");
+                if (paintIndex < 0) paintIndex = 1;
+                toolEl.value = "paint";
+                $("toggleGrid").setAttribute("aria-pressed", String(showGrid));
+                syncDimensions(); renderSwatches(); renderGrid(); resetJson();
+                store("triGridGlyph", glyph());
+                status("JSON loaded.");
+            } catch (error) { status(`Could not load JSON: ${error.message}`); }
+        }
+        function escapeXml(value) {
+            return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
+        }
+        function exportSvg() {
+            const parts = ['<?xml version="1.0" encoding="UTF-8"?>', `<svg xmlns="${NS}" viewBox="0 0 ${width()} ${height()}">`];
+            if (glyph()) parts.push(`  <title>${escapeXml(glyph())}</title>`);
+            for (let i = 0; i < state.length; i++) {
+                if (isActive(state[i])) parts.push(`  <polygon points="${polygons[i].getAttribute("points")}" fill="${escapeXml(palette[state[i]])}"/>`);
+            }
+            parts.push("</svg>");
+            return parts.join("\n") + "\n";
+        }
+        function timestamp() {
+            // Unix milliseconds; monotonic within this editor session to avoid duplicate names.
+            lastTimestamp = Math.max(Date.now(), lastTimestamp + 1);
+            return lastTimestamp;
+        }
+        function download(extension, content, mime) {
+            const url = URL.createObjectURL(new Blob([content], { type: mime }));
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${timestamp()}.${extension}`;
+            document.body.append(a);
+            a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        async function copy(content, type) {
+            try {
+                await navigator.clipboard.writeText(content);
+            } catch {
+                const previous = document.activeElement;
+                const selection = previous === io ? [io.selectionStart, io.selectionEnd] : null;
+                const field = document.createElement("textarea");
+                field.value = content;
+                field.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none;";
+                document.body.append(field);
+                let ok = false;
+                try { field.select(); ok = document.execCommand("copy"); }
+                catch { /* The browser may deny clipboard access. */ }
+                finally {
+                    field.remove(); previous?.focus({ preventScroll: true });
+                    if (selection) io.setSelectionRange(...selection);
+                }
+                if (!ok) { status(`Could not copy ${type}. Use Download instead.`); return; }
+            }
+            status(`${type} copied.`);
+        }
+        const actions = {
+            rebuild, clear, invert, toggleGrid, loadJson, resetJson,
+            copySvg: () => copy(exportSvg(), "SVG"),
+            copyJson: () => copy(exportJson(), "JSON"),
+            downloadSvg: () => download("svg", exportSvg(), "image/svg+xml;charset=utf-8"),
+            downloadJson: () => download("json", exportJson(), "application/json;charset=utf-8")
+        };
+        for (const [id, action] of Object.entries(actions)) $(id).addEventListener("click", action);
+        $("glyph").addEventListener("input", () => { store("triGridGlyph", glyph()); refreshKpis(); queueJson(); });
+        window.addEventListener("keydown", event => {
+            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
+                event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+            const action = { g: toggleGrid, c: clear, i: invert, e: actions.copySvg }[event.key.toLowerCase()];
+            if (action) { event.preventDefault(); action(); }
+        });
+
+        $("toggleGrid").setAttribute("aria-pressed", String(showGrid));
+        renderSwatches(); renderGrid(); resetJson();
+    })();
+</script>
+</body>
+</html>
